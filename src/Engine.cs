@@ -40,6 +40,9 @@ namespace ZapretSwitch
         public bool TelegramRunning { get { return Alive(_tg); } }
         static bool Alive(Process p) { try { return p != null && !p.HasExited; } catch (InvalidOperationException) { return false; } }
 
+        /// <summary>STATUS_DLL_INIT_FAILED: Windows could not load the program. Happens now and then while an antivirus scan runs.</summary>
+        public const int NotLoaded = unchecked((int)0xC0000142);
+
         public void StartBypass(Strategy strategy, CancellationToken ct)
         {
             KillBypass();
@@ -47,17 +50,19 @@ namespace ZapretSwitch
                 if (!File.Exists(Path.Combine(_bin, f))) throw new EngineException(f, true);
 
             if (!OtherBypassRunning() && _bypass == null) _driverWasBusy = Tools.ServiceRunning("WinDivert");
-            var output = new StringBuilder();
-            _bypass = Launch(Path.Combine(_bin, "winws2.exe"), strategy.Arguments, _bin, output);
-
-            // The engine prints nothing reliable when ready; if it survives this long, the driver is loaded.
-            if (_bypass.WaitForExit(1200))
+            for (bool retry = true; ; retry = false)
             {
+                var output = new StringBuilder();
+                _bypass = Launch(Path.Combine(_bin, "winws2.exe"), strategy.Arguments, _bin, output);
+
+                // The engine prints nothing reliable when ready; if it survives this long, the driver is loaded.
+                if (!_bypass.WaitForExit(1200)) break;
                 string text; lock (output) text = output.ToString().Trim();
                 int code = _bypass.ExitCode;
                 _bypass = null;
                 Log.Write("Engine exited, code " + code + ": " + text);
-                throw new EngineException(text.Split('\n').LastOrDefault() ?? "code " + code);
+                if (code == NotLoaded && retry) continue;
+                throw new EngineException(text.Length > 0 ? text.Split('\n').Last() : "code " + code);
             }
             ct.ThrowIfCancellationRequested();
         }
@@ -121,7 +126,7 @@ namespace ZapretSwitch
             {
                 string text; lock (output) text = output.ToString().Trim();
                 Log.Write("Server connection exited, code " + p.ExitCode + ": " + text);
-                throw new EngineException(text.Split('\n').LastOrDefault() ?? "code " + p.ExitCode);
+                throw new EngineException(text.Length > 0 ? text.Split('\n').Last() : "code " + p.ExitCode);
             }
             _tunnel = p;
             p.Exited += (s, e) =>

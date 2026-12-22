@@ -132,8 +132,9 @@ static class Tests
         {
             string text;
             int code = Engine(bin, "--dry-run " + s.Arguments, out text);
+            if (code == ZapretSwitch.Engine.NotLoaded) code = Engine(bin, "--dry-run " + s.Arguments, out text); // as the app does
             {
-                Check(code == 0, s.Name + " accepted by the engine: " + text);
+                Check(code == 0, s.Name + " accepted by the engine: code " + code + " " + text);
                 Check(s.Arguments.Length < 32000, s.Name + " fits the Windows command line limit");
                 Check(System.Text.RegularExpressions.Regex.Matches(s.Arguments, "--hostlist-auto=").Count == 1, s.Name + " has one auto-detection profile");
             }

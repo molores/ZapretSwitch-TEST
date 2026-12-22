@@ -48,7 +48,8 @@ try {
     Ok (-not (Xray)) 'nothing is left running'
     return
   }
-  Flip; Ok (Until { (Get-Process winws2 -ErrorAction SilentlyContinue | ? Path -like "$bin*") } 10) 'switch starts the engine'; Shot '2-busy'
+  New-Item "$bin\stub-noload" -ItemType File -Force | Out-Null
+  Flip; Ok (Until { -not (Test-Path "$bin\stub-noload") -and (Get-Process winws2 -ErrorAction SilentlyContinue | ? Path -like "$bin*") } 10) 'switch starts the engine, also when Windows fails to load it once'; Shot '2-busy'
   Ok (Until { (Text 'StatusText') -in 'On', 'Включено' } 45) 'reaches On'; Shot '3-on'
   $t = Get-Content "$Root\test-hosts"
   Ok ($t -contains '157.240.0.174 www.instagram.com') 'saved address is written to hosts'
