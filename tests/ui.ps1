@@ -18,7 +18,7 @@ $bin = "$Root\engine\bin"
 function Xray { Get-Process xray -ErrorAction SilentlyContinue | ? Path -like "$Root*" }
 function Mode($id) { (Id $id).GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select(); Start-Sleep -Milliseconds 300 }
 function Key($text) { (Id 'KeyBox').GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($text); Click 'KeySave'; Start-Sleep -Milliseconds 300 }
-Remove-Item "$Root\config.json", "$Root\hosts.backup" -ErrorAction SilentlyContinue
+Remove-Item "$Root\config.json", "$Root\hosts.backup", "$Root\test-vpn", "$bin\stub.log" -ErrorAction SilentlyContinue
 Set-Content "$Root\config.json" '{"Language":"en","Pins":{"www.instagram.com":"157.240.0.174","x.com":"6.6.6.6"}}'
 Set-Content "$Root\test-hosts" '127.0.0.1 my-own-line'
 $p = Start-Process $Exe -PassThru
@@ -51,6 +51,15 @@ try {
   New-Item "$bin\stub-noload" -ItemType File -Force | Out-Null
   Flip; Ok (Until { -not (Test-Path "$bin\stub-noload") -and (Get-Process winws2 -ErrorAction SilentlyContinue | ? Path -like "$bin*") } 10) 'switch starts the engine, also when Windows fails to load it once'; Shot '2-busy'
   Ok (Until { (Text 'StatusText') -in 'On', 'Включено' } 45) 'reaches On'; Shot '3-on'
+  $net = New-Object Threading.EventWaitHandle $false, 'AutoReset', 'Local\ZapretSwitchTest.Network'
+  function Starts { @(Get-Content "$bin\stub.log") }
+  $n = (Starts).Count; [void]$net.Set(); Start-Sleep 2
+  Ok ((Starts).Count -eq $n -and (Starts)[-1] -notmatch 'ifIdx') 'other network changes do not restart the engine'
+  Set-Content "$Root\test-vpn" '21'; 1..4 | % { [void]$net.Set(); Start-Sleep -Milliseconds 150 }
+  Ok (Until { (Starts)[-1] -match '^--wf-raw-filter=ifIdx != 21 --' } 10) 'a VPN that connects later is left alone'
+  Ok ((Until { (Text 'StatusText') -in 'On', 'Включено' } 45) -and (Starts).Count -eq $n + 1) 'and the switch stays on after one restart'
+  Remove-Item "$Root\test-vpn"; [void]$net.Set()
+  Ok ((Until { (Starts)[-1] -notmatch 'ifIdx' } 10) -and (Until { (Text 'StatusText') -in 'On', 'Включено' } 45)) 'when the VPN disconnects, everything is covered again'
   $t = Get-Content "$Root\test-hosts"
   Ok ($t -contains '157.240.0.174 www.instagram.com') 'saved address is written to hosts'
   Ok (-not ($t -match '6.6.6.6')) 'an address outside the built-in list is ignored'

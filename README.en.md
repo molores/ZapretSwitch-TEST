@@ -45,7 +45,7 @@ Made for the blocking used by Russian internet providers.
 
 ## Install
 
-1. Remove an older zapret build if you installed it as a service: `service.bat` → Remove Services. Turn off other VPNs and GoodbyeDPI.
+1. Remove an older zapret build if you installed it as a service: `service.bat` → Remove Services. Turn off GoodbyeDPI. Turn off any other VPN for the first start too, or the app cannot tell which method suits your provider.
 2. Download and run [ZapretSwitch-Setup.exe](https://github.com/towalet/ZapretSwitch/releases/latest/download/ZapretSwitch-Setup.exe).
 3. If a blue "Windows protected your PC" window appears, click "More info" → "Run anyway". It appears because the app has no paid code signature. [How to check the file](#can-you-trust-the-file).
 4. Press the switch. Finding a method can take a few minutes the first time.
@@ -78,6 +78,8 @@ Download the app only from the [Releases page](https://github.com/towalet/Zapret
 ## Questions
 
 **Is it a VPN?** Not in "No server" mode: traffic goes directly, the IP stays the same and the speed does not drop. In "Foreign IP" mode traffic goes through your own server.
+
+**Can I keep another VPN on?** Yes, since version 1.1.4. The app does not touch traffic that goes through the VPN.
 
 **Can I play games?** Anti-cheat systems may object to WinDivert. Before such a game, switch off and exit the app from the icon near the clock.
 

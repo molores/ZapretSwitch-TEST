@@ -25,6 +25,7 @@ namespace ZapretSwitch
         readonly ChildJob _job = new ChildJob();
         Process _bypass, _tg, _tunnel;
         bool _driverWasBusy;
+        int[] _vpn = new int[0]; // adapters the running bypass leaves alone
 
         public Engine(string engineDir)
         {
@@ -34,6 +35,8 @@ namespace ZapretSwitch
         }
 
         public bool BypassRunning { get { return Alive(_bypass); } }
+        /// <summary>Another VPN was connected or disconnected since the bypass started.</summary>
+        public bool VpnChanged { get { return !Vpn.Adapters().SequenceEqual(_vpn); } }
         public bool ServerRunning { get { return Alive(_tunnel); } }
         /// <summary>The connection to the server ended by itself.</summary>
         public event Action ServerDied = delegate { };
@@ -50,10 +53,12 @@ namespace ZapretSwitch
                 if (!File.Exists(Path.Combine(_bin, f))) throw new EngineException(f, true);
 
             if (!OtherBypassRunning() && _bypass == null) _driverWasBusy = Tools.ServiceRunning("WinDivert");
+            _vpn = Vpn.Adapters();
+            if (_vpn.Length > 0) Log.Write("VPN adapters left alone: " + string.Join(", ", _vpn));
             for (bool retry = true; ; retry = false)
             {
                 var output = new StringBuilder();
-                _bypass = Launch(Path.Combine(_bin, "winws2.exe"), strategy.Arguments, _bin, output);
+                _bypass = Launch(Path.Combine(_bin, "winws2.exe"), Vpn.Filter(_vpn) + strategy.Arguments, _bin, output);
 
                 // The engine prints nothing reliable when ready; if it survives this long, the driver is loaded.
                 if (!_bypass.WaitForExit(1200)) break;

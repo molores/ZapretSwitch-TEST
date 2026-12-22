@@ -34,6 +34,7 @@ namespace ZapretSwitch
 #if TESTBUILD
             root = Environment.GetEnvironmentVariable("ZS_ROOT") ?? root;
             hosts = Path.Combine(root, "test-hosts");
+            Vpn.TestFile = Path.Combine(root, "test-vpn");
 #endif
             try { _controller = new Controller(root, hosts); }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException)
@@ -50,6 +51,9 @@ namespace ZapretSwitch
             if (!tray) _window.Show();
             Listen(_show, () => _window.Reveal());
             Listen(_quit, () => _window.Quit());
+#if TESTBUILD
+            Listen(new EventWaitHandle(false, EventResetMode.AutoReset, Shared + "Network"), () => _controller.OnNetworkChanged(null, null));
+#endif
             DispatcherUnhandledException += (s, a) => { Log.Write(a.Exception.ToString()); a.Handled = true; };
             SessionEnding += (s, a) => _controller.Dispose();
             if (tray && _controller.Config.WasOn) { var ignored = _controller.TurnOn(); }

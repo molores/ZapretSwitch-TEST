@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -19,7 +20,7 @@ static class Tests
         Directory.CreateDirectory(tmp);
         try
         {
-            Domains(); Hosts(tmp); Lists(root, tmp); ConfigFile(tmp); Timestamps(); Keys(root); Strategies(root);
+            Domains(); Hosts(tmp); Lists(root, tmp); ConfigFile(tmp); Timestamps(); Keys(root); Strategies(root); OtherVpn(root, tmp);
             if (!a.Contains("--offline")) Task.WaitAll(Task.Run(() => Telegram(root)), Pins()); // these need sites that build servers cannot always reach
         }
         finally { Directory.Delete(tmp, true); }
@@ -121,6 +122,43 @@ static class Tests
         Check(Controller.ReadTimestamps(o) != null, "netsh on this PC is understood");
     }
 
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr LoadLibrary(string path);
+    [DllImport("WinDivert.dll", CharSet = CharSet.Ansi)] static extern bool WinDivertHelperEvalFilter(string filter, byte[] packet, uint length, byte[] address);
+
+    // Asks the driver's own library which packets the engine would receive. Nothing is captured and the driver is not loaded.
+    static void OtherVpn(string root, string tmp)
+    {
+        Check(Vpn.Filter(new int[0]) == "", "no VPN, no extra filter");
+        Check(Vpn.Adapters().All(i => i > 0), "adapters of this PC are readable");
+
+        string bin = Path.Combine(root, "engine", "bin"), text;
+        LoadLibrary(Path.Combine(bin, "WinDivert.dll"));
+        Strategy s = Strategy.LoadAll(Path.Combine(root, "engine", "strategies"))[0];
+        Func<int[], string> filter = vpn =>
+        {
+            string f = Path.Combine(tmp, "filter" + vpn.Length);
+            Engine(bin, "--wf-save=\"" + f + "\" " + Vpn.Filter(vpn) + s.Arguments, out text);
+            return File.Exists(f) ? File.ReadAllText(f) : "";
+        };
+        string before = filter(new int[0]), now = filter(new[] { 21, 33 });
+        Check(before.Length > 0 && now.Length > before.Length, "the engine builds both filters");
+        Check(Caught(before, 21, 443) && Caught(before, 12, 443), "without the option the engine changes traffic inside a VPN");
+        Check(!Caught(now, 21, 443) && !Caught(now, 33, 443), "with it, both VPN adapters are left alone");
+        Check(Caught(now, 12, 443), "the network card is still covered");
+        Check(!Caught(now, 12, 9999), "control: an unrelated port is never covered");
+    }
+
+    static bool Caught(string filter, int adapter, int port)
+    {
+        var p = new byte[60]; // IPv4 + TCP + 20 bytes of data, 172.19.0.1 to 172.64.155.209
+        p[0] = 0x45; p[3] = 60; p[8] = 64; p[9] = 6;
+        new byte[] { 172, 19, 0, 1, 172, 64, 155, 209 }.CopyTo(p, 12);
+        p[20] = 0xC0; p[22] = (byte)(port >> 8); p[23] = (byte)port; p[32] = 0x50; p[33] = 0x18;
+        var a = new byte[80]; // WINDIVERT_ADDRESS: outbound packet on this adapter
+        a[10] = 2; BitConverter.GetBytes(adapter).CopyTo(a, 16);
+        return WinDivertHelperEvalFilter(filter, p, (uint)p.Length, a);
+    }
+
     // Asks the real engine to validate every strategy. --dry-run does not load the driver.
     static void Strategies(string root)
     {
@@ -131,8 +169,8 @@ static class Tests
         foreach (Strategy s in all) // one at a time: the engine refuses to run twice
         {
             string text;
-            int code = Engine(bin, "--dry-run " + s.Arguments, out text);
-            if (code == ZapretSwitch.Engine.NotLoaded) code = Engine(bin, "--dry-run " + s.Arguments, out text); // as the app does
+            int code = Engine(bin, "--dry-run " + Vpn.Filter(new[] { 12, 15 }) + s.Arguments, out text);
+            if (code == ZapretSwitch.Engine.NotLoaded) code = Engine(bin, "--dry-run " + Vpn.Filter(new[] { 12, 15 }) + s.Arguments, out text); // as the app does
             {
                 Check(code == 0, s.Name + " accepted by the engine: code " + code + " " + text);
                 Check(s.Arguments.Length < 32000, s.Name + " fits the Windows command line limit");

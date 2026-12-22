@@ -5,7 +5,7 @@
   </PropertyGroup>
   <ItemGroup><Compile Remove="stub\**" /></ItemGroup>
   <ItemGroup>
-    <Compile Include="..\src\Strategy.cs;..\src\Services.cs;..\src\SiteLists.cs;..\src\Config.cs;..\src\Engine.cs;..\src\Probe.cs;..\src\Texts.cs;..\src\Controller.cs;..\src\ServerKey.cs" />
+    <Compile Include="..\src\Strategy.cs;..\src\Services.cs;..\src\SiteLists.cs;..\src\Config.cs;..\src\Engine.cs;..\src\Probe.cs;..\src\Texts.cs;..\src\Controller.cs;..\src\ServerKey.cs;..\src\Vpn.cs" />
     <Reference Include="System.Web" /><Reference Include="System.Web.Extensions" />
   </ItemGroup>
 </Project>

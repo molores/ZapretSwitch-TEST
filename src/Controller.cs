@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net.NetworkInformation;
 using System.Security;
 using System.Threading;
 using System.Threading.Tasks;
@@ -19,6 +20,7 @@ namespace ZapretSwitch
         readonly HostsFile _hosts;
         readonly SemaphoreSlim _gate = new SemaphoreSlim(1);
         CancellationTokenSource _cts = new CancellationTokenSource();
+        int _networkChanges;
 
         public readonly Config Config;
         public readonly Engine Engine;
@@ -50,6 +52,7 @@ namespace ZapretSwitch
                 await TurnOff();
                 Fail(T.ServerStopped);
             };
+            NetworkChange.NetworkAddressChanged += OnNetworkChanged;
             _hosts.Clear(); // left over if the PC lost power while switched on
             Say(Power.Off, T.Off, T.OffHint);
         }
@@ -75,6 +78,13 @@ namespace ZapretSwitch
         {
             CancellationToken ct = Restart();
             await _gate.WaitAsync();
+            try { await Start(retune, ct); }
+            finally { _gate.Release(); }
+        }
+
+        /// <summary>Does the work of switching on. The caller holds the gate.</summary>
+        async Task Start(bool retune, CancellationToken ct)
+        {
             try
             {
                 Error = null;
@@ -108,6 +118,21 @@ namespace ZapretSwitch
             catch (OperationCanceledException) { await Shutdown(); }
             catch (EngineException ex) { await Shutdown(); Fail(ex.MissingFile ? T.Missing(ex.Message) : T.EngineFailed(ex.Message)); }
             catch (Exception ex) { Log.Write(ex.ToString()); await Shutdown(); Fail(T.EngineFailed(ex.Message)); }
+        }
+
+        /// <summary>When another VPN connects or disconnects, starts again so that the bypass skips the right adapters and the sites are checked again.</summary>
+        public async void OnNetworkChanged(object sender, EventArgs e)
+        {
+            int number = Interlocked.Increment(ref _networkChanges);
+            await Task.Delay(700); // a VPN sets up its adapter in several steps
+            if (number != _networkChanges) return;
+            await _gate.WaitAsync(); // a start or stop that is under way finishes first
+            try
+            {
+                if (Power != Power.On || Config.ForeignIp || !Engine.VpnChanged) return;
+                Log.Write("Another VPN was connected or disconnected");
+                await Start(false, _cts.Token);
+            }
             finally { _gate.Release(); }
         }
 
@@ -397,6 +422,7 @@ namespace ZapretSwitch
         /// <summary>Immediate version for Windows shutdown, when nothing can be awaited.</summary>
         public void Dispose()
         {
+            NetworkChange.NetworkAddressChanged -= OnNetworkChanged;
             _cts.Cancel();
             Clean();
             Save();
