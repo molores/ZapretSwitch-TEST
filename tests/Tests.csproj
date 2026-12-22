@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net48</TargetFramework><LangVersion>latest</LangVersion>
+    <PlatformTarget>x64</PlatformTarget><ApplicationManifest>..\src\app.test.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\src\Strategy.cs;..\src\Services.cs;..\src\SiteLists.cs;..\src\Config.cs;..\src\Engine.cs;..\src\Probe.cs;..\src\Texts.cs;..\src\Controller.cs;..\src\ServerKey.cs" />
+    <Reference Include="System.Web" /><Reference Include="System.Web.Extensions" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,8 @@
+deps/
+bin/
+obj/
+*.exe
+*.zip
+.vs/
+.vscode/
+__pycache__/

@@ -1,0 +1,40 @@
+name: Работает / не работает у моего провайдера
+description: Самый полезный отзыв. Занимает минуту. / Tell us if it works with your provider.
+title: '[Провайдер] '
+labels: [provider]
+body:
+  - type: input
+    id: provider
+    attributes:
+      label: Провайдер и город / Provider and city
+      placeholder: Например, Ростелеком, Казань
+    validations: { required: true }
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Режим / Mode
+      options: [Без сервера / No server, Зарубежный IP / Foreign IP]
+    validations: { required: true }
+  - type: checkboxes
+    id: works
+    attributes:
+      label: Что открывается / What opens
+      options:
+        - label: Discord
+        - label: Голос в Discord дольше 10 минут / Discord voice for over 10 minutes
+        - label: YouTube
+        - label: Instagram
+        - label: WhatsApp
+        - label: X (Twitter)
+        - label: Telegram
+        - label: 'Cloudflare: проверка на робота / human check'
+  - type: textarea
+    id: more
+    attributes:
+      label: Что не открывается и что вы видите / What fails and what you see
+  - type: input
+    id: version
+    attributes:
+      label: Версия ZapretSwitch и Windows / Versions
+      description: Первая строка журнала (Настройки -> «Открыть журнал»).
+    validations: { required: true }

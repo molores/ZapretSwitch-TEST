@@ -1,0 +1,16 @@
+name: Ошибка в программе / Bug
+description: Программа не запускается, вылетает или показывает ошибку.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Что произошло и что вы делали / What happened and what you did
+    validations: { required: true }
+  - type: textarea
+    id: log
+    attributes:
+      label: Журнал / Log
+      description: Настройки -> «Открыть журнал». Скопируйте последние строки. Уберите адрес своего сервера, если он там есть. Ключ сервера не присылайте никогда.
+      render: text
+    validations: { required: true }

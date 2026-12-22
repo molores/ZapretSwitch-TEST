@@ -1,0 +1,5 @@
+"""Headless entry point: runs Flowseal/tg-ws-proxy without its tray window."""
+from proxy.tg_ws_proxy import main
+
+if __name__ == "__main__":
+    main()

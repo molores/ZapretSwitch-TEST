@@ -1,0 +1,59 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write       # create the draft release
+      id-token: write       # sign the build record
+      attestations: write
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Build and test
+        run: .\tests\run.ps1 -Offline
+      - name: Build the installer
+        run: |
+          New-Item -ItemType Directory out | Out-Null
+          .\build.ps1 -Out "$PWD\out"
+          "$((Get-FileHash out\ZapretSwitch-Setup.exe).Hash)  ZapretSwitch-Setup.exe" | Out-File out\SHA256SUMS.txt -Encoding ascii
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ZapretSwitch-Setup
+          path: out
+          if-no-files-found: error
+      - name: Check that the tag matches VERSION
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: if ($env:GITHUB_REF_NAME -ne "v$((Get-Content VERSION).Trim())") { throw 'The tag and VERSION differ' }
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          subject-path: out/ZapretSwitch-Setup.exe
+      - name: Create a draft release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:GITHUB_REF_NAME out\ZapretSwitch-Setup.exe out\SHA256SUMS.txt --repo $env:GITHUB_REPOSITORY --draft --title "ZapretSwitch $env:GITHUB_REF_NAME" --notes-file CHANGELOG.md
+          if ($LASTEXITCODE) { throw 'Could not create the release' }
