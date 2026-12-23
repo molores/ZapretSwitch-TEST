@@ -1,7 +1,7 @@
 <Window x:Class="ZapretSwitch.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="ZapretSwitch" Width="420" Height="790" MinWidth="380" MinHeight="420"
+        Title="ZapretSwitch" Width="420" Height="828" MinWidth="380" MinHeight="420"
         WindowStartupLocation="CenterScreen" Icon="app.ico"
         Background="{StaticResource Bg}" Foreground="{StaticResource Text}"
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" UseLayoutRounding="True">
@@ -11,7 +11,7 @@
       <ToggleButton x:Name="Switch" Style="{StaticResource PowerSwitch}" HorizontalAlignment="Center" Margin="0,8,0,14" Checked="Switch_Flipped" Unchecked="Switch_Flipped"/>
       <TextBlock x:Name="StatusText" FontSize="24" FontWeight="SemiBold" Height="34" LineHeight="34" LineStackingStrategy="BlockLineHeight" HorizontalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
       <TextBlock x:Name="DetailText" Foreground="{StaticResource Muted}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,0" MinHeight="20"/>
-      <ProgressBar x:Name="Busy" IsIndeterminate="True" Height="3" Margin="60,12,60,0" BorderThickness="0" Background="{StaticResource Line}" Foreground="{StaticResource Green}"/>
+      <ProgressBar x:Name="Busy" Height="3" Margin="60,12,60,0" BorderThickness="0" Background="{StaticResource Line}" Foreground="{StaticResource Green}"/>
 
       <Border x:Name="ErrorBox" Background="#3A2422" CornerRadius="6" Padding="12,9" Margin="0,14,0,0" Visibility="Collapsed">
         <TextBlock x:Name="ErrorText" TextWrapping="Wrap" Foreground="#F3C4BD"/>
@@ -39,6 +39,20 @@
         <Button x:Name="RecheckButton" Style="{StaticResource LinkButton}" HorizontalAlignment="Right" Click="Recheck_Click"/>
       </Grid>
       <StackPanel x:Name="ServiceRows"/>
+      <Grid x:Name="WarpRow" MinHeight="38">
+        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <TextBlock x:Name="WarpName" VerticalAlignment="Center"/>
+        <TextBlock x:Name="WarpState" Grid.Column="1" VerticalAlignment="Center"/>
+        <ToggleButton x:Name="WarpSwitch" Grid.Column="2" Style="{StaticResource SmallSwitch}" Margin="12,0,0,0" Checked="Warp_Flipped" Unchecked="Warp_Flipped"/>
+        <Border Grid.ColumnSpan="3" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" IsHitTestVisible="False"/>
+      </Grid>
+      <Grid x:Name="ChatGptRow" MinHeight="38">
+        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <TextBlock x:Name="ChatGptName" VerticalAlignment="Center"/>
+        <TextBlock x:Name="ChatGptState" Grid.Column="1" VerticalAlignment="Center"/>
+        <ToggleButton x:Name="ChatGptSwitch" Grid.Column="2" Style="{StaticResource SmallSwitch}" Margin="12,0,0,0" Checked="ChatGpt_Flipped" Unchecked="ChatGpt_Flipped"/>
+        <Border Grid.ColumnSpan="3" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" IsHitTestVisible="False"/>
+      </Grid>
 
       <TextBlock x:Name="SitesTitle" FontWeight="SemiBold" Margin="0,24,0,8"/>
       <Grid>

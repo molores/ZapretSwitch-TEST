@@ -26,7 +26,10 @@ body:
         - label: Instagram
         - label: WhatsApp
         - label: X (Twitter)
+        - label: 'TikTok (старые видео / old videos)'
         - label: Telegram
+        - label: 'Telegram без прокси / without a proxy'
+        - label: 'ChatGPT без VPN / without VPN'
         - label: 'Cloudflare: проверка на робота / human check'
   - type: textarea
     id: more

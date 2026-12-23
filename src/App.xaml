@@ -61,6 +61,18 @@
       </Setter.Value></Setter>
     </Style>
 
+    <Style x:Key="SmallSwitch" TargetType="ToggleButton">
+      <Setter Property="Width" Value="40"/><Setter Property="Height" Value="22"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ToggleButton">
+        <Border x:Name="Track" CornerRadius="11" Background="#4A4F56">
+          <Ellipse x:Name="Knob" Width="16" Height="16" HorizontalAlignment="Left" Margin="3,0" Fill="#F4F5F6"/>
+        </Border>
+        <ControlTemplate.Triggers><Trigger Property="IsChecked" Value="True">
+          <Setter TargetName="Track" Property="Background" Value="{StaticResource Green}"/><Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
+        </Trigger></ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
     <Style x:Key="PlainButton" TargetType="Button">
       <Setter Property="Foreground" Value="{StaticResource Text}"/><Setter Property="Background" Value="{StaticResource Raised}"/>
       <Setter Property="Padding" Value="14,8"/><Setter Property="Cursor" Value="Hand"/>

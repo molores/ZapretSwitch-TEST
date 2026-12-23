@@ -16,18 +16,27 @@ namespace ZapretSwitch
             var user = new List<string>();
             foreach (Service s in Service.All) user.AddRange(s.Domains);
             user.AddRange(Service.ExtraDomains);
+            if (cfg.ChatGpt) user.AddRange(Service.ChatGptDomains);
+            if (cfg.TikTok == "bypass") user.AddRange(Service.TikTokDomains);
             user.AddRange(cfg.Sites);
             Put(dir, "list-general-user.txt", user.Distinct());
 
             // The exclusion list always wins inside the engine, so a site the user added must leave it.
             var added = new HashSet<string>(cfg.Sites);
             Put(dir, "list-exclude.txt", File.ReadAllLines(Path.Combine(dir, "list-exclude.base.txt"))
-                .Select(l => l.Trim()).Where(l => l.Length > 0 && !added.Contains(l) && !added.Any(a => a.EndsWith("." + l))));
+                .Select(l => l.Trim()).Where(l => l.Length > 0 && !added.Contains(l) && !added.Any(a => a.EndsWith("." + l)))
+                .Concat(cfg.TikTok == "direct" ? Service.TikTokDomains : new string[0])); // also if the user added it: this way was tested
             Put(dir, "list-exclude-user.txt", new[] { "domain.example.abc" });
-            Put(dir, "ipset-exclude-user.txt", new[] { NoAddress });
+            // The bypass must not change traffic inside the WARP tunnel, or the tunnel itself.
+            Put(dir, "ipset-exclude-user.txt", cfg.TelegramWarp ? Warp.Telegram.Concat(new[] { "162.159.192.0/21" }) : new[] { NoAddress });
 
             if (cfg.WideMode) Put(dir, "ipset-all.txt", File.ReadAllLines(Path.Combine(dir, "ipset-wide.txt")));
-            else Put(dir, "ipset-all.txt", new[] { NoAddress });
+            else
+            {
+                // With another VPN on, the direct traffic to these services is that VPN's own.
+                List<string> clouds = cfg.Clouds.Count == 0 || Vpn.Adapters().Length > 0 ? new List<string>() : Cloud.Ranges(Path.Combine(dir, "clouds.txt"), cfg.Clouds);
+                Put(dir, "ipset-all.txt", clouds.Count > 0 ? clouds : new List<string> { NoAddress });
+            }
 
             string auto = Path.Combine(dir, "list-auto.txt");
             if (!File.Exists(auto)) File.WriteAllText(auto, "");

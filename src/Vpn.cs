@@ -17,7 +17,7 @@ namespace ZapretSwitch
         public static string TestFile; // stands in for the adapter list in window tests
 #endif
 
-        /// <summary>Interface numbers of the connected VPN adapters, in order.</summary>
+        /// <summary>Interface numbers of the connected VPN adapters, in order. This app's own adapter does not count.</summary>
         public static int[] Adapters()
         {
 #if TESTBUILD
@@ -26,7 +26,7 @@ namespace ZapretSwitch
             try
             {
                 return NetworkInterface.GetAllNetworkInterfaces()
-                    .Where(n => (int)n.NetworkInterfaceType == Virtual && n.OperationalStatus == OperationalStatus.Up)
+                    .Where(n => (int)n.NetworkInterfaceType == Virtual && n.OperationalStatus == OperationalStatus.Up && !n.Name.StartsWith(Warp.Adapter))
                     .Select(Number).Where(i => i > 0).Distinct().OrderBy(i => i).ToArray();
             }
             catch (NetworkInformationException ex) { Log.Write("Network adapters: " + ex.Message); return new int[0]; }

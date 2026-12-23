@@ -89,6 +89,16 @@ namespace ZapretSwitch
             "protonmail.com", "quora.com", "rutracker.org", "roblox.com", "rbxcdn.com", "archiveofourown.org"
         };
 
+        // On the bypass list or on the exclusion list, whichever opens TikTok. See TikTok.cs.
+        public static readonly string[] TikTokDomains =
+        {
+            "tiktok.com", "tiktokv.com", "tiktokv.eu", "tiktokcdn.com", "tiktokcdn-eu.com", "tiktokcdn-us.com", "tiktokw.eu", "ttwstatic.com",
+            "ibyteimg.com", "ibytedtos.com", "byteoversea.com", "muscdn.com", "musical.ly"
+        };
+
+        // Added while "ChatGPT without VPN" is on.
+        public static readonly string[] ChatGptDomains = { "chatgpt.com", "openai.com", "oaistatic.com", "oaiusercontent.com" };
+
         /// <summary>Turns "https://www.site.com/page" into "site.com". Returns null if it is not a domain.</summary>
         public static string NormalizeDomain(string input)
         {

@@ -20,6 +20,12 @@ namespace ZapretSwitch
         public string TelegramSecret { get; set; }
         public string OldTimestamps { get; set; }
         public bool ForeignIp { get; set; }
+        public bool ChatGpt { get; set; } // open ChatGPT through the free GeoHide servers
+        public bool TelegramWarp { get; set; } // send Telegram through Cloudflare WARP
+        public WarpKey Warp { get; set; }
+        public int WarpWay { get; set; } // the way that worked last time
+        public List<string> Clouds { get; set; } // cloud services that are cut off here and open with the bypass
+        public string TikTok { get; set; } // "direct": opens only without the bypass; "bypass": only with it
         public string ServerKey { get; set; }
         public bool SpareRoute { get; set; } // the route that worked last time
         public List<string> Sites { get; set; }
@@ -28,6 +34,7 @@ namespace ZapretSwitch
         public Config()
         {
             Sites = new List<string>();
+            Clouds = new List<string>();
             Pins = new Dictionary<string, string>();
             TelegramPort = 1443;
         }
@@ -39,9 +46,13 @@ namespace ZapretSwitch
             catch (Exception ex) { Log.Write("Config unreadable, using defaults: " + ex.Message); }
             if (c == null) c = new Config();
             if (c.Sites == null) c.Sites = new List<string>();
+            c.Clouds = (c.Clouds ?? new List<string>()).Where(n => Cloud.All.Any(x => x.Name == n)).Distinct().ToList();
+            if (c.TikTok != "direct" && c.TikTok != "bypass") c.TikTok = null;
             if (c.Pins == null) c.Pins = new Dictionary<string, string>();
             c.Sites = c.Sites.Select(Service.NormalizeDomain).Where(d => d != null).Distinct().ToList();
             if (c.OldTimestamps != null && c.OldTimestamps != "disabled" && c.OldTimestamps != "allowed") c.OldTimestamps = "default";
+            if (c.Warp != null && (c.Warp.Id == null || c.Warp.Token == null)) c.Warp = null; // from a test version; it cannot be changed to MASQUE
+            if (c.WarpWay < 0 || c.WarpWay >= ZapretSwitch.Warp.Ways.Length) c.WarpWay = 0;
             if (c.TelegramPort < 1024 || c.TelegramPort > 65535) c.TelegramPort = 1443;
             if (c.TelegramSecret == null || !System.Text.RegularExpressions.Regex.IsMatch(c.TelegramSecret, "^[0-9a-f]{32}$"))
             {

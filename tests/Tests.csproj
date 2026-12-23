@@ -1,11 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <OutputType>Exe</OutputType><TargetFramework>net48</TargetFramework><LangVersion>latest</LangVersion>
+    <OutputType>Exe</OutputType><TargetFramework>net48</TargetFramework><LangVersion>latest</LangVersion><DefineConstants>$(DefineConstants);TESTBUILD</DefineConstants>
     <PlatformTarget>x64</PlatformTarget><ApplicationManifest>..\src\app.test.manifest</ApplicationManifest>
   </PropertyGroup>
   <ItemGroup><Compile Remove="stub\**" /></ItemGroup>
   <ItemGroup>
-    <Compile Include="..\src\Strategy.cs;..\src\Services.cs;..\src\SiteLists.cs;..\src\Config.cs;..\src\Engine.cs;..\src\Probe.cs;..\src\Texts.cs;..\src\Controller.cs;..\src\ServerKey.cs;..\src\Vpn.cs" />
+    <Compile Include="..\src\Strategy.cs;..\src\Services.cs;..\src\SiteLists.cs;..\src\Config.cs;..\src\Engine.cs;..\src\Probe.cs;..\src\Texts.cs;..\src\Controller.cs;..\src\ServerKey.cs;..\src\Vpn.cs;..\src\ChatGpt.cs;..\src\Clouds.cs;..\src\CloudCheck.cs;..\src\TikTok.cs;..\src\Warp.cs;..\src\WarpKey.cs" />
     <Reference Include="System.Web" /><Reference Include="System.Web.Extensions" />
   </ItemGroup>
 </Project>

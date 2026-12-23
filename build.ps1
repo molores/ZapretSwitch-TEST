@@ -23,6 +23,7 @@ Copy-Item "$Zapret\general*.bat" "$e\strategies"
 foreach ($f in 'list-general.txt', 'list-google.txt', 'ipset-exclude.txt') { Copy-Item "$Zapret\lists\$f" "$e\lists" }
 Copy-Item "$Zapret\lists\list-exclude.txt" "$e\lists\list-exclude.base.txt"
 Copy-Item "$Zapret\lists\ipset-all.txt.backup" "$e\lists\ipset-wide.txt"
+Copy-Item "$PSScriptRoot\clouds.txt" "$e\lists"
 Copy-Item "$Telegram\*" "$e\telegram" -Recurse
 foreach ($f in 'xray.exe', 'wintun.dll', 'geoip.dat', 'geosite.dat') { Copy-Item "$Xray\$f" "$e\server" }
 Copy-Item "$PSScriptRoot\licenses" $pay -Recurse

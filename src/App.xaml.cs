@@ -35,6 +35,16 @@ namespace ZapretSwitch
             root = Environment.GetEnvironmentVariable("ZS_ROOT") ?? root;
             hosts = Path.Combine(root, "test-hosts");
             Vpn.TestFile = Path.Combine(root, "test-vpn");
+            ChatGpt.TestFile = Path.Combine(root, "test-russia");
+            Probe.TestFile = Path.Combine(root, "test-offline");
+            Warp.TestFile = Path.Combine(root, "test-silent");
+            Cloud.TestFile = Path.Combine(root, "test-clouds");
+            Cloud.TestList = Path.Combine(root, "engine", "lists", "ipset-all.txt");
+            TikTok.TestFile = Path.Combine(root, "test-tiktok");
+            TikTok.TestLists = Path.Combine(root, "engine", "lists");
+            string breaks = Path.Combine(root, "test-breaks"); // names the method that breaks every connection, or "all"
+            Probe.TestBroken = () => _controller != null && _controller.Engine.BypassRunning && File.Exists(breaks) && new[] { "all", _controller.Engine.Method }.Contains(File.ReadAllText(breaks).Trim());
+            Warp.Api = "http://127.0.0.1:18199/reg"; // nothing listens there unless a test does
 #endif
             try { _controller = new Controller(root, hosts); }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException)

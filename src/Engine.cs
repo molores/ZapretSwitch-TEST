@@ -8,7 +8,9 @@ using System.Net;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace ZapretSwitch
 {
@@ -22,6 +24,8 @@ namespace ZapretSwitch
     public sealed class Engine : IDisposable
     {
         readonly string _bin, _telegram, _server;
+        public string Bin { get { return _bin; } }
+        public string Xray { get { return _server; } }
         readonly ChildJob _job = new ChildJob();
         Process _bypass, _tg, _tunnel;
         bool _driverWasBusy;
@@ -34,11 +38,13 @@ namespace ZapretSwitch
             _server = Path.Combine(engineDir, "server", "xray.exe");
         }
 
+        /// <summary>Name of the method that the bypass was last started with.</summary>
+        public string Method { get; private set; }
         public bool BypassRunning { get { return Alive(_bypass); } }
         /// <summary>Another VPN was connected or disconnected since the bypass started.</summary>
         public bool VpnChanged { get { return !Vpn.Adapters().SequenceEqual(_vpn); } }
         public bool ServerRunning { get { return Alive(_tunnel); } }
-        /// <summary>The connection to the server ended by itself.</summary>
+        /// <summary>Xray ended by itself.</summary>
         public event Action ServerDied = delegate { };
         public bool TelegramRunning { get { return Alive(_tg); } }
         static bool Alive(Process p) { try { return p != null && !p.HasExited; } catch (InvalidOperationException) { return false; } }
@@ -49,6 +55,7 @@ namespace ZapretSwitch
         public void StartBypass(Strategy strategy, CancellationToken ct)
         {
             KillBypass();
+            Method = strategy.Name;
             foreach (string f in new[] { "winws2.exe", "WinDivert.dll", "WinDivert64.sys", "cygwin1.dll" })
                 if (!File.Exists(Path.Combine(_bin, f))) throw new EngineException(f, true);
 
@@ -71,6 +78,9 @@ namespace ZapretSwitch
             }
             ct.ThrowIfCancellationRequested();
         }
+
+        /// <summary>Ends the bypass but leaves its driver loaded, for a moment without it. StopBypass cleans up.</summary>
+        public void PauseBypass() { KillBypass(); }
 
         void KillBypass()
         {
@@ -117,7 +127,7 @@ namespace ZapretSwitch
             _tg = null;
         }
 
-        /// <summary>Sends the PC's traffic through the user's own server. The configuration goes in through stdin, so the key is not written to another file.</summary>
+        /// <summary>Starts Xray: all traffic through the user's own server, or Telegram through WARP. The configuration goes in through stdin, so the key is not written to another file.</summary>
         public void StartServer(string config, CancellationToken ct)
         {
             StopServer();
@@ -130,7 +140,7 @@ namespace ZapretSwitch
             if (p.WaitForExit(1500))
             {
                 string text; lock (output) text = output.ToString().Trim();
-                Log.Write("Server connection exited, code " + p.ExitCode + ": " + text);
+                Log.Write("Xray exited, code " + p.ExitCode + ": " + text);
                 throw new EngineException(text.Length > 0 ? text.Split('\n').Last() : "code " + p.ExitCode);
             }
             _tunnel = p;
@@ -139,11 +149,64 @@ namespace ZapretSwitch
                 if (_tunnel != p) return;
                 _tunnel = null;
                 string text; lock (output) text = output.ToString().Trim();
-                Log.Write("Server connection ended: " + text.Split('\n').LastOrDefault());
+                Log.Write("Xray ended: " + text.Split('\n').LastOrDefault());
                 ServerDied();
             };
             p.EnableRaisingEvents = true;
             ct.ThrowIfCancellationRequested();
+        }
+
+        /// <summary>
+        /// Starts one short-lived Xray for each WARP configuration, all at once, and tells which of them reached WARP: null = it did, otherwise the reason or "no answer".
+        /// Configuration i must offer a local port at firstPort + 10 * i. The first visitor there makes Xray connect.
+        /// </summary>
+        public async Task<string[]> Connect(IList<string> configs, int firstPort, int seconds, CancellationToken ct)
+        {
+            string[] result = Enumerable.Repeat("no answer", configs.Count).ToArray();
+            var started = new List<Process>();
+            var visitors = new List<TcpClient>();
+            try
+            {
+                for (int i = 0; i < configs.Count; i++)
+                {
+                    int n = i;
+                    started.Add(Launch(_server, "run -format yaml -c stdin:", Path.GetDirectoryName(_server), null, configs[i], line =>
+                    {
+                        if (result[n] == null) return;
+                        if (line.Contains("Received handshake response") || line.Contains("tunnel established")) result[n] = null;
+                        else if (line.Contains("failed to establish")) result[n] = Reason(line);
+                    }));
+                }
+                for (int i = 0; i < configs.Count; i++)
+                {
+                    TcpClient c = null;
+                    for (int t = 0; t < 30 && c == null && Alive(started[i]); t++)
+                    {
+                        c = new TcpClient();
+                        try { await c.ConnectAsync(IPAddress.Loopback, firstPort + 10 * i).ConfigureAwait(false); visitors.Add(c); }
+                        catch (SocketException) { c.Close(); c = null; await Task.Delay(100, ct).ConfigureAwait(false); }
+                    }
+                }
+                // Ways that are open answer at about the same time, so the wait is short after the first answer.
+                DateTime end = DateTime.UtcNow.AddSeconds(seconds);
+                for (bool any = false; DateTime.UtcNow < end && result.Contains("no answer"); await Task.Delay(50, ct).ConfigureAwait(false))
+                    if (!any && result.Contains(null)) { any = true; if (end > DateTime.UtcNow.AddSeconds(1.5)) end = DateTime.UtcNow.AddSeconds(1.5); }
+                return result.ToArray();
+            }
+            finally
+            {
+                visitors.ForEach(v => v.Close());
+                foreach (Process p in started) if (Alive(p)) { try { p.Kill(); } catch (Exception ex) when (ex is Win32Exception || ex is InvalidOperationException) { } }
+            }
+        }
+
+        // "... > common/retry: [remote error: tls: handshake failure] > common/retry: all retry attempts failed" -> "remote error: tls: handshake failure"
+        static string Reason(string line)
+        {
+            Match m = Regex.Match(line, @"\[([^\[\]>]+)\] > common/retry");
+            string r = m.Success ? m.Groups[1].Value : line.Split('>').Last().Trim();
+            r = Regex.Replace(r, @"^(dial|read|write) (tcp|udp) [^ ]*( ?->[^ ]*)?:? ", "");
+            return r.Length > 80 ? r.Substring(0, 80) : r;
         }
 
         public void StopServer()
@@ -168,7 +231,7 @@ namespace ZapretSwitch
             }
         }
 
-        Process Launch(string exe, string args, string dir, StringBuilder output, string input = null)
+        Process Launch(string exe, string args, string dir, StringBuilder output, string input = null, Action<string> line = null)
         {
             var p = new Process
             {
@@ -180,7 +243,9 @@ namespace ZapretSwitch
             };
             DataReceivedEventHandler keep = (s, e) =>
             {
-                if (e.Data == null || output == null) return;
+                if (e.Data == null) return;
+                if (line != null) line(e.Data);
+                if (output == null) return;
                 lock (output) if (output.Length < 8192) output.AppendLine(e.Data);
             };
             p.OutputDataReceived += keep;

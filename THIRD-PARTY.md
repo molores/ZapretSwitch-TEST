@@ -10,8 +10,10 @@ The code in this repository is under the [MIT license](LICENSE). The installer a
 | [Cygwin](https://cygwin.com) (`cygwin1.dll`) | as shipped by zapret-discord-youtube | LGPL-3.0 or later, with a linking exception | Runtime of `winws2.exe` |
 | [tg-ws-proxy](https://github.com/Flowseal/tg-ws-proxy) | commit `22e3bb11` | MIT | Local Telegram proxy |
 | Python and the packages in [`telegram/requirements.txt`](telegram/requirements.txt) | see that file | see `licenses/python.txt` | Runtime of tg-ws-proxy |
-| [Xray-core](https://github.com/XTLS/Xray-core) | 26.12.22 | MPL-2.0 | Connection to your own server |
+| [Xray-core](https://github.com/XTLS/Xray-core) | 26.12.22 | MPL-2.0 | Connection to your own server, Telegram through Cloudflare WARP |
 | [Xray-rules-dat](https://github.com/XTLS/Xray-rules-dat) (`geoip.dat`, `geosite.dat`) | as shipped by Xray-core 26.12.22 | GPL-3.0 | Lists of Russian sites and addresses |
 | [Wintun](https://www.wintun.net) (`wintun.dll`) | as shipped by Xray-core 26.12.22 | Prebuilt Binaries License | Virtual network adapter |
+
+The address ranges in `clouds.txt` come from the public routing data of [RIPEstat](https://stat.ripe.net), collected with `clouds.py`.
 
 `licenses/windivert.txt` contains the full texts of LGPL-3.0, GPL-3.0 and GPL-2.0.

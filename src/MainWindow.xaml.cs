@@ -21,7 +21,8 @@ namespace ZapretSwitch
         readonly Forms.NotifyIcon _tray;
         readonly Dictionary<string, TextBlock> _state = new Dictionary<string, TextBlock>();
         Button _telegram;
-        TextBlock _humanCheck;
+        TextBlock _humanCheck, _cloudName;
+        Grid _cloudRow, _tikTokRow;
         bool _quitting, _editKey;
         bool _drawing; // true while the code, not the user, moves a switch
 
@@ -29,7 +30,13 @@ namespace ZapretSwitch
         {
             _c = controller;
             InitializeComponent();
-            foreach (Service s in Service.All) ServiceRows.Children.Add(Row(s));
+            Height = Math.Min(Height, SystemParameters.WorkArea.Height); // small laptop screens
+            foreach (Service s in Service.All)
+            {
+                ServiceRows.Children.Add(Row(s));
+                if (s.Id == "x") ServiceRows.Children.Add(_tikTokRow = Row(new Service { Id = TikTok.Id, Name = "TikTok" }));
+                if (s.Id == "cloudflare") ServiceRows.Children.Add(_cloudRow = Row(new Service { Id = Cloud.Id }));
+            }
 
             _tray = new Forms.NotifyIcon { Text = "ZapretSwitch", Visible = true };
             using (var s = Application.GetResourceStream(new Uri("app.ico", UriKind.Relative)).Stream)
@@ -56,6 +63,7 @@ namespace ZapretSwitch
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var name = new TextBlock { Text = s.Name, VerticalAlignment = VerticalAlignment.Center };
             if (s.Id == "cloudflare") _humanCheck = name;
+            if (s.Id == Cloud.Id) _cloudName = name;
             g.Children.Add(name);
             var state = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(state, 1);
@@ -83,6 +91,7 @@ namespace ZapretSwitch
             StatusText.FontSize = busy ? 18 : 24;
             DetailText.Text = _c.Detail;
             Busy.Visibility = busy ? Visibility.Visible : Visibility.Hidden;
+            Busy.IsIndeterminate = busy; // the animation costs CPU even while hidden
             ErrorBox.Visibility = _c.Error == null ? Visibility.Collapsed : Visibility.Visible;
             ErrorText.Text = _c.Error ?? "";
 
@@ -102,14 +111,31 @@ namespace ZapretSwitch
             ServicesTitle.Text = T.Services;
             RecheckButton.Content = T.Recheck;
             RecheckButton.IsEnabled = on;
-            foreach (Service s in Service.All.Where(x => x.Id != "telegram"))
-            {
-                Health h;
-                if (!_c.Health.TryGetValue(s.Id, out h)) h = Health.Unknown;
-                Show(_state[s.Id], h == Health.Works ? T.Works : h == Health.Partly ? T.Partly : h == Health.Fails ? T.Fails : T.NotChecked,
-                     h == Health.Works ? "Green" : h == Health.Partly ? "Amber" : h == Health.Fails ? "Red" : "Muted");
-            }
+            foreach (Service s in Service.All.Where(x => x.Id != "telegram")) ShowHealth(_state[s.Id], s.Id);
+            ChatGptRow.Visibility = foreign ? Visibility.Collapsed : Visibility.Visible; // all sites see the server then
+            ChatGptName.Text = T.ChatGptName;
+            AutomationProperties.SetName(ChatGptSwitch, T.ChatGptName);
+            Set(ChatGptSwitch, _c.Config.ChatGpt);
+            ShowHealth(ChatGptState, ChatGpt.Id);
+            if (!_c.Config.ChatGpt) ChatGptState.Text = "";
+            WarpRow.Visibility = ChatGptRow.Visibility;
+            WarpName.Text = T.WarpName;
+            AutomationProperties.SetName(WarpSwitch, T.WarpName);
+            Set(WarpSwitch, _c.Config.TelegramWarp);
+            ShowHealth(WarpState, Warp.Id);
+            if (!_c.Config.TelegramWarp) WarpState.Text = "";
+            else if (_c.TelegramConnecting) WarpState.Text = T.WarpConnecting;
+            ShowHealth(_state[TikTok.Id], TikTok.Id);
+            if (_c.TikTokChecking) Show(_state[TikTok.Id], T.CloudsChecking, "Muted");
+            Health tikTok;
+            lock (_c.Health) _c.Health.TryGetValue(TikTok.Id, out tikTok);
+            _tikTokRow.ToolTip = tikTok == Health.Fails ? (foreign ? null : T.TikTokClosed) : foreign ? null : T.TikTokOld;
             _humanCheck.Text = T.HumanCheck;
+            _cloudName.Text = T.Clouds;
+            _cloudRow.Visibility = ChatGptRow.Visibility;
+            ShowHealth(_state[Cloud.Id], Cloud.Id);
+            if (_c.CloudsChecking) Show(_state[Cloud.Id], T.CloudsChecking, "Muted");
+            _cloudRow.ToolTip = _c.CloudsClosed == null || _c.CloudsClosed.Count == 0 ? null : T.CloudsClosed(string.Join(", ", _c.CloudsClosed));
             bool proxy = _c.Engine.TelegramRunning;
             _telegram.IsEnabled = proxy;
             _telegram.Content = _c.Config.TelegramLinked ? T.TgAgain : T.TgConnect;
@@ -132,7 +158,7 @@ namespace ZapretSwitch
             LogButton.Content = T.OpenLog;
             ProjectButton.Content = T.Project;
             LanguageButton.Content = T.Language;
-            IpNote.Text = foreign ? T.IpNoteServer : T.IpNote;
+            IpNote.Text = foreign ? T.IpNoteServer : (_c.Config.ChatGpt ? T.IpNoteChatGpt : T.IpNote) + (_c.Config.TelegramWarp ? "\n" + T.IpNoteWarp : "");
 
             _tray.Text = "ZapretSwitch: " + _c.Status;
             _tray.ContextMenuStrip.Items[0].Text = T.Open;
@@ -146,6 +172,14 @@ namespace ZapretSwitch
             _drawing = true;
             b.IsChecked = on;
             _drawing = outer;
+        }
+
+        void ShowHealth(TextBlock t, string id)
+        {
+            Health h;
+            lock (_c.Health) if (!_c.Health.TryGetValue(id, out h)) h = Health.Unknown;
+            Show(t, h == Health.Works ? T.Works : h == Health.Partly ? T.Partly : h == Health.Fails ? T.Fails : T.NotChecked,
+                 h == Health.Works ? "Green" : h == Health.Partly ? "Amber" : h == Health.Fails ? "Red" : "Muted");
         }
 
         void Show(TextBlock t, string text, string brush) { t.Text = text; t.Foreground = (Brush)FindResource(brush); }
@@ -211,6 +245,24 @@ namespace ZapretSwitch
         void Autostart_Flipped(object sender, RoutedEventArgs e) { if (_drawing) return; _c.Autostart = AutostartBox.IsChecked == true; Set(AutostartBox, _c.Autostart); }
         void Wide_Flipped(object sender, RoutedEventArgs e) { if (!_drawing) _c.SetWide(WideBox.IsChecked == true); }
         async void Media_Flipped(object sender, RoutedEventArgs e) { if (!_drawing) await _c.SetTelegramMediaFix(MediaBox.IsChecked == true); }
+        async void ChatGpt_Flipped(object sender, RoutedEventArgs e)
+        {
+            if (_drawing) return;
+            bool on = ChatGptSwitch.IsChecked == true;
+            if (on) await System.Windows.Threading.Dispatcher.Yield(); // lets a screen reader finish the flip before the question opens
+            if (on && MessageBox.Show(this, T.ChatGptAsk, T.ChatGptName, MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK) { Set(ChatGptSwitch, false); return; }
+            await _c.SetChatGpt(on);
+        }
+
+        async void Warp_Flipped(object sender, RoutedEventArgs e)
+        {
+            if (_drawing) return;
+            bool on = WarpSwitch.IsChecked == true;
+            if (on) await System.Windows.Threading.Dispatcher.Yield(); // as above
+            if (on && MessageBox.Show(this, T.WarpAsk, T.WarpName, MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK) { Set(WarpSwitch, false); return; }
+            await _c.SetTelegramWarp(on);
+        }
+
         void Forget_Click(object sender, RoutedEventArgs e) { _c.ForgetLearned(); }
         void Log_Click(object sender, RoutedEventArgs e) { if (File.Exists(Log.Path)) OpenInExplorer(Log.Path); }
         void Project_Click(object sender, RoutedEventArgs e) { OpenInExplorer("https://github.com/towalet/ZapretSwitch"); }

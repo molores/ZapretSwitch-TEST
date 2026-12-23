@@ -81,6 +81,8 @@ namespace ZapretSwitch
         /// <summary>
         /// Adds a last-resort TCP profile that watches every other site, and learns the ones that get cut off.
         /// QUIC only reuses that learned list: incoming UDP is not captured, so it cannot be judged reliably.
+        /// The engine resets a connection that it takes for blocked. By default that is one with 3 resent packets in its first 32 KB, which on a
+        /// line that loses packets hits healthy connections. A blocked site gets stuck at the start, so only the first 4 KB count here.
         /// </summary>
         static string AddAutoDetection(string s)
         {
@@ -92,7 +94,7 @@ namespace ZapretSwitch
 
             string auto = Regex.Replace(parts[tls], "\\s*--hostlist=\"[^\"]*\"", "")
                 .Replace("--name=\"Domain TLS\"", "--name=\"Auto TLS\" --hostlist-auto=" + AutoList +
-                         " --hostlist-auto-fail-threshold=2");
+                         " --hostlist-auto-fail-threshold=2 --hostlist-auto-retrans-threshold=4 --hostlist-auto-retrans-maxseq=4096");
             parts.Insert(game, auto);
             parts[quic] = parts[quic].Replace("--import=h", "--hostlist=" + AutoList + " --import=h");
             return string.Join(" --new ", parts);
